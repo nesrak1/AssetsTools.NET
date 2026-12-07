@@ -5,8 +5,8 @@ A .NET library for reading and modifying Unity assets and bundles based off of t
 Jump to a tool:
 
 [![AssetsTools](logo.png)](#assetstools)
-[![AssetsView](https://user-images.githubusercontent.com/12544505/73600640-e57e1b00-4518-11ea-8aab-e8664947f435.png)](#assetsview)
-[![UABE Avalonia](uabealogo.png)](https://github.com/nesrak1/UABEA/)
+[![UABEA](uabealogo.png)](https://github.com/nesrak1/UABEA/)
+[![UABEANext](uabealogo2.png)](https://github.com/nesrak1/UABEA/)
 
 # AssetsTools.NET
 
