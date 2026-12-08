@@ -23,6 +23,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Remove AssetsView from solution
+        run: dotnet sln AssetTools.NET.sln remove AssetsView/AssetsView.csproj
+
       - name: Restore
         run: dotnet restore
 
