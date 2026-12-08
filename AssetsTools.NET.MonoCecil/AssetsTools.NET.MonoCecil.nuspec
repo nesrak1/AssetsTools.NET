@@ -29,6 +29,9 @@
   <files>
     <file src="icon.png" target="" />
     <file src="..\README.md" target="README.md" />
+    <file src="..\logo.png" target="logo.png" />
+    <file src="..\uabealogo.png" target="uabealogo.png" />
+    <file src="..\uabealogo2.png" target="uabealogo2.png" />
 
     <file src="bin\Release\net40\AssetsTools.NET.MonoCecil.dll" target="lib/net40" />
     <file src="bin\Release\net40\AssetsTools.NET.MonoCecil.pdb" target="lib/net40" />

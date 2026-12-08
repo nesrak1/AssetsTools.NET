@@ -41,7 +41,7 @@ jobs:
           mkdir -p build/packages
           nuget pack AssetTools.NET/AssetsTools.NET.nuspec -OutputDirectory build/packages -NoDefaultExcludes
           nuget pack AssetsTools.NET.Texture/AssetsTools.NET.Texture.nuspec -OutputDirectory build/packages -NoDefaultExcludes
-          nuget pack AssetsTools.NET.Cpp2IL/AssetsTools.NET.Cpp2IL.nuspec -OutputDirectory build/packages -NoDefaultExcludes
+          nuget pack AssetsTools.NET.Cpp2IL/AssetsTools.NET.Cpp2IL.nuspec -OutputDirectory build/packages -NoDefaultExcludes -NoPackageAnalysis
           nuget pack AssetsTools.NET.MonoCecil/AssetsTools.NET.MonoCecil.nuspec -OutputDirectory build/packages -NoDefaultExcludes
 
       - name: Upload NuGet packages
