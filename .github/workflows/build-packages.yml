@@ -1,0 +1,49 @@
+name: Build NuGet packages
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-pack:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: |
+          dotnet build AssetTools.NET/AssetsTools.NET.csproj --configuration Release --no-restore
+          dotnet build AssetsTools.NET.Texture/AssetsTools.NET.Texture.csproj --configuration Release --no-restore
+          dotnet build AssetsTools.NET.Cpp2IL/AssetsTools.NET.Cpp2IL.csproj --configuration Release --no-restore
+          dotnet build AssetsTools.NET.MonoCecil/AssetsTools.NET.MonoCecil.csproj --configuration Release --no-restore
+
+      - name: Pack
+        run: |
+          mkdir -p build/packages
+          nuget pack AssetTools.NET/AssetsTools.NET.nuspec -OutputDirectory build/packages -NoDefaultExcludes
+          nuget pack AssetsTools.NET.Texture/AssetsTools.NET.Texture.nuspec -OutputDirectory build/packages -NoDefaultExcludes
+          nuget pack AssetsTools.NET.Cpp2IL/AssetsTools.NET.Cpp2IL.nuspec -OutputDirectory build/packages -NoDefaultExcludes
+          nuget pack AssetsTools.NET.MonoCecil/AssetsTools.NET.MonoCecil.nuspec -OutputDirectory build/packages -NoDefaultExcludes
+
+      - name: Upload NuGet packages
+        uses: actions/upload-artifact@v6
+        with:
+          name: nuget-packages
+          path: build/packages/*.nupkg
+          if-no-files-found: error

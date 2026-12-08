@@ -2,28 +2,30 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
   <metadata>
     <id>AssetsTools.NET.Cpp2IL</id>
-    <version>3.0.2</version>
+    <version>3.0.6</version>
     <authors>nesrak1</authors>
     <owners>nesrak1</owners>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <license type="expression">MIT</license>
     <licenseUrl>https://licenses.nuget.org/MIT</licenseUrl>
+    <readme>README.md</readme>
     <icon>icon.png</icon>
     <summary>Cpp2IL support for AssetsTools.NET</summary>
     <description>Adds MonoBehaviour deserialization for AssetsTools.NET using Cpp2IL.</description>
-    <releaseNotes>v3.0.2 - updates with at</releaseNotes>
+    <releaseNotes>v3.0.6 - bug fixes</releaseNotes>
     <projectUrl>https://github.com/nesrak1/AssetsTools.NET</projectUrl>
     <repository type="Git" url="https://github.com/nesrak1/AssetsTools.NET" />
     <dependencies>
       <group targetFramework=".NETStandard2.0">
-        <dependency id="AssetsTools.NET" version="3.0.0" />
-        <dependency id="Samboy063.LibCpp2IL" version="2022.0.7.2" />
+        <dependency id="AssetsTools.NET" version="3.0.6" />
+        <dependency id="Samboy063.LibCpp2IL" version="2022.1.0-pre-release.21" />
       </group>
     </dependencies>
   </metadata>
   <files>
     <file src="icon.png" target="" />
-	
+    <file src="..\README.md" target="README.md" />
+
     <file src="bin\Release\netstandard2.0\AssetsTools.NET.Cpp2IL.dll" target="lib/netstandard2.0" />
     <file src="bin\Release\netstandard2.0\AssetsTools.NET.Cpp2IL.pdb" target="lib/netstandard2.0" />
   </files>
