@@ -16,6 +16,12 @@
         /// 0x40: Streamed if unset (will be read in blocks) <br/>
         /// </summary>
         public ushort Flags { get; set; }
+        /// <summary>
+        /// Offset of this block's data, relative to the start of the file data. <br/>
+        /// Only stored in bundles with version 9 or higher, where blocks can be padded to 16 bytes.
+        /// -1 means the offset isn't known, in which case the block starts where the last one ends.
+        /// </summary>
+        public long DataOffset { get; set; } = -1;
         public byte GetCompressionType() { return (byte)(Flags & 0x3F); }
     }
 }
