@@ -117,6 +117,7 @@ namespace AssetsTools.NET
                 ScriptTypes = Metadata.ScriptTypes,
                 Externals = Metadata.Externals,
                 RefTypes = Metadata.RefTypes,
+                SharedTypeTrees = Metadata.SharedTypeTrees,
                 UserInformation = Metadata.UserInformation
             };
 

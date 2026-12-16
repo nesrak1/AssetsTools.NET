@@ -40,6 +40,10 @@ namespace AssetsTools.NET
         /// </summary>
         public List<TypeTreeType> RefTypes { get; set; }
         /// <summary>
+        /// List of type trees that other type trees can point to (version 26 and higher).
+        /// </summary>
+        public List<SharedTypeTree> SharedTypeTrees { get; set; }
+        /// <summary>
         /// Unknown.
         /// </summary>
         public string UserInformation { get; set; }
@@ -128,6 +132,18 @@ namespace AssetsTools.NET
                 }
             }
 
+            if (version >= 26)
+            {
+                int sharedTypeTreeCount = reader.ReadInt32();
+                SharedTypeTrees = new List<SharedTypeTree>(sharedTypeTreeCount);
+                for (int i = 0; i < sharedTypeTreeCount; i++)
+                {
+                    SharedTypeTree sharedTypeTree = new SharedTypeTree();
+                    sharedTypeTree.Read(reader, version);
+                    SharedTypeTrees.Add(sharedTypeTree);
+                }
+            }
+
             if (version >= 5)
             {
                 UserInformation = reader.ReadNullTerminated();
@@ -181,6 +197,22 @@ namespace AssetsTools.NET
                 for (int j = 0; j < RefTypes.Count; j++)
                 {
                     RefTypes[j].Write(writer, version, TypeTreeEnabled);
+                }
+            }
+
+            if (version >= 26)
+            {
+                if (SharedTypeTrees == null)
+                {
+                    writer.Write(0);
+                }
+                else
+                {
+                    writer.Write(SharedTypeTrees.Count);
+                    for (int i = 0; i < SharedTypeTrees.Count; i++)
+                    {
+                        SharedTypeTrees[i].Write(writer, version);
+                    }
                 }
             }
 
@@ -510,6 +542,16 @@ namespace AssetsTools.NET
                 size += 4;
                 for (int j = 0; j < RefTypes.Count; j++)
                     size += RefTypes[j].GetSize(version, TypeTreeEnabled);
+            }
+
+            if (version >= 26)
+            {
+                size += 4;
+                if (SharedTypeTrees != null)
+                {
+                    for (int i = 0; i < SharedTypeTrees.Count; i++)
+                        size += SharedTypeTrees[i].GetSize(version);
+                }
             }
 
             if (version >= 5)
