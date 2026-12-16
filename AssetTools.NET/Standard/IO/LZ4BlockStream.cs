@@ -10,6 +10,7 @@ namespace AssetsTools.NET
     {
         private readonly long length;
         private readonly long blockSize;
+        private readonly long[] blockStarts; // decompressed start position of every block
 
         private readonly AssetBundleBlockInfo[] blockInfos;
         private readonly long[] blockPoses;
@@ -44,16 +45,19 @@ namespace AssetsTools.NET
 
                 this.blockInfos = new AssetBundleBlockInfo[0];
                 blockPoses = new long[0];
+                blockStarts = new long[0];
                 return;
             }
 
-            // if block decompressed sizes are the same, we can use modulo
-            // if they're different, then we have a problem on our hands
-            // I've only seen a constant block size (0x20000) so ... idk
+            // blocks are usually 0x20000 bytes when decompressed, but newer Unity versions
+            // can produce blocks of different sizes (for example, when a block ends at a file
+            // boundary), so we keep the start of every block and look up the block by position.
 
             long compressedFileOff = blockInfos[0].CompressedSize;
             blockPoses = new long[blockInfos.Length];
+            blockStarts = new long[blockInfos.Length];
             blockPoses[0] = 0;
+            blockStarts[0] = 0;
 
             blockSize = GetLz4BlockSize(blockInfos);
 
@@ -61,15 +65,18 @@ namespace AssetsTools.NET
 
             for (int i = 1; i < blockInfos.Length; i++)
             {
-                if (blockInfos[i].DecompressedSize != blockSize && i != blockInfos.Length - 1)
-                {
-                    throw new NotImplementedException("Cannot handle bundles with multiple block sizes yet.");
-                }
-
+                blockStarts[i] = length;
                 length += blockInfos[i].DecompressedSize;
 
                 blockPoses[i] = compressedFileOff;
                 compressedFileOff += blockInfos[i].CompressedSize;
+            }
+
+            // version 9+ bundles store where each block starts (blocks may be padded)
+            for (int i = 0; i < blockInfos.Length; i++)
+            {
+                if (blockInfos[i].DataOffset >= 0)
+                    blockPoses[i] = blockInfos[i].DataOffset;
             }
 
             if (blockSize > int.MaxValue)
@@ -118,7 +125,12 @@ namespace AssetsTools.NET
             {
                 MemoryStream blockStream;
 
-                int blockIndex = (int)(Position / blockSize);
+                if (Position >= length)
+                {
+                    break;
+                }
+
+                int blockIndex = FindBlockIndex(Position);
                 if (!decompressedBlockMap.ContainsKey(blockIndex))
                 {
                     if (decompressedBlockMap.Count >= maxBlockMapSize)
@@ -131,7 +143,7 @@ namespace AssetsTools.NET
                     BaseStream.Position = BaseOffset + blockPoses[blockIndex];
 
                     MemoryStream compressedStream = new MemoryStream();
-                    BaseStream.CopyToCompat(compressedStream, blockInfos[blockIndex].CompressedSize, (int)blockSize);
+                    BaseStream.CopyToCompat(compressedStream, blockInfos[blockIndex].CompressedSize, (int)Math.Min(blockSize, 0x20000));
                     compressedStream.Position = 0;
 
                     byte compressionType = blockInfos[blockIndex].GetCompressionType();
@@ -161,7 +173,7 @@ namespace AssetsTools.NET
                     blockStream = decompressedBlockMap[blockIndex];
                 }
 
-                blockStream.Position = Position % blockSize;
+                blockStream.Position = Position - blockStarts[blockIndex];
                 int thisReadCount = blockStream.Read(buffer, offset + readCount, (int)Math.Min(blockStream.Length, count - readCount));
 
                 if (thisReadCount == 0)
@@ -174,6 +186,22 @@ namespace AssetsTools.NET
             }
 
             return readCount;
+        }
+
+        private int FindBlockIndex(long position)
+        {
+            // last block whose start is <= position
+            int lo = 0;
+            int hi = blockStarts.Length - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (blockStarts[mid] <= position)
+                    lo = mid;
+                else
+                    hi = mid - 1;
+            }
+            return lo;
         }
 
         public override long Seek(long offset, SeekOrigin origin)

@@ -171,7 +171,7 @@ namespace AssetsTools.NET
             long bundleInfPos = writer.Position;
             // this is only here to allocate enough space so it's fine if it's inaccurate
             newBundleInf.DirectoryInfos = dirInfos;
-            newBundleInf.Write(writer);
+            newBundleInf.Write(writer, Header.Version);
 
             long assetDataPosBeforeAlign = writer.Position;
             if ((Header.FileStreamHeader.Flags & AssetBundleFSHeaderFlags.BlockInfoNeedPaddingAtStart) != 0)
@@ -221,7 +221,7 @@ namespace AssetsTools.NET
             newBundleInf.DirectoryInfos = dirInfos;
 
             writer.Position = bundleInfPos;
-            newBundleInf.Write(writer);
+            newBundleInf.Write(writer, Header.Version);
 
             uint infoSize = (uint)(assetDataPosBeforeAlign - bundleInfPos);
 
@@ -326,7 +326,7 @@ namespace AssetsTools.NET
             {
                 writer.Align16();
             }
-            newBundleInf.Write(writer);
+            newBundleInf.Write(writer, newBundleHeader.Version);
             if ((newBundleHeader.FileStreamHeader.Flags & AssetBundleFSHeaderFlags.BlockInfoNeedPaddingAtStart) != 0)
             {
                 writer.Align16();
@@ -514,7 +514,8 @@ namespace AssetsTools.NET
                             {
                                 CompressedSize = (uint)uncompressedBlock.Length,
                                 DecompressedSize = (uint)uncompressedBlock.Length,
-                                Flags = 0x00
+                                Flags = 0x00,
+                                DataOffset = totalCompressedSize
                             };
 
                             totalCompressedSize += blockInfo.CompressedSize;
@@ -529,12 +530,21 @@ namespace AssetsTools.NET
                             {
                                 CompressedSize = (uint)compressedBlock.Length,
                                 DecompressedSize = (uint)uncompressedBlock.Length,
-                                Flags = 0x03
+                                Flags = 0x03,
+                                DataOffset = totalCompressedSize
                             };
 
                             totalCompressedSize += blockInfo.CompressedSize;
 
                             newBlocks.Add(blockInfo);
+                        }
+
+                        if (newHeader.Version >= 9)
+                        {
+                            // version 9+ blocks start on 16 byte boundaries
+                            int padding = (int)((16 - totalCompressedSize % 16) % 16);
+                            writeStream.Write(new byte[padding], 0, padding);
+                            totalCompressedSize += padding;
                         }
 
                         uncompressedBlock = bundleDataReader.ReadBytes(0x20000);
@@ -579,7 +589,7 @@ namespace AssetsTools.NET
             {
                 AssetsFileWriter infoWriter = new AssetsFileWriter(memStream);
                 infoWriter.BigEndian = writer.BigEndian;
-                newBlockAndDirList.Write(infoWriter);
+                newBlockAndDirList.Write(infoWriter, newHeader.Version);
                 bundleInfoBytes = memStream.ToArray();
             }
 
@@ -626,7 +636,7 @@ namespace AssetsTools.NET
             if (Header.GetCompressionType() == 0)
             {
                 BlockAndDirInfo = new AssetBundleBlockAndDirInfo();
-                BlockAndDirInfo.Read(Reader);
+                BlockAndDirInfo.Read(Reader, Header.Version);
             }
             else
             {
@@ -669,7 +679,7 @@ namespace AssetsTools.NET
                     memReader.Position = 0;
                     memReader.BigEndian = Reader.BigEndian;
                     BlockAndDirInfo = new AssetBundleBlockAndDirInfo();
-                    BlockAndDirInfo.Read(memReader);
+                    BlockAndDirInfo.Read(memReader, Header.Version);
                 }
             }
 
