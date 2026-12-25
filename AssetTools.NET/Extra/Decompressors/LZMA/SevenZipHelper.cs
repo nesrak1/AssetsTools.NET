@@ -128,9 +128,22 @@ namespace SevenZip.Compression.LZMA
             return newOutStream;
         }
 
+        /// <summary>
+        /// Replaces the built-in decoder in <see cref="StreamDecompress(Stream, Stream, long, long)"/> when set. It is
+        /// given the compressed stream at the 5-byte LZMA properties, the output stream, and both sizes, and writes the
+        /// decompressed data; the compressed stream is then moved past the compressed data.
+        /// </summary>
+        public static Action<Stream, Stream, long, long> StreamDecompressor;
+
         public static void StreamDecompress(Stream compressedStream, Stream decompressedStream, long compressedSize, long decompressedSize)
         {
             long basePosition = compressedStream.Position;
+            if (StreamDecompressor != null)
+            {
+                StreamDecompressor(compressedStream, decompressedStream, compressedSize, decompressedSize);
+                compressedStream.Position = basePosition + compressedSize;
+                return;
+            }
             Decoder decoder = new Decoder();
 
             byte[] properties = new byte[5];
