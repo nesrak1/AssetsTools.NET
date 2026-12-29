@@ -103,15 +103,28 @@ namespace AssetsTools.NET
                 ScriptTypeIndex = 0xffff;
             }
 
-            // todo: also support ScriptedImporter?
-            if ((version < 17 && TypeId < 0) ||
-                (version >= 17 && TypeId == (int)AssetClassID.MonoBehaviour) ||
-                (isRefType && ScriptTypeIndex != 0xffff))
+            if (version >= 13)
             {
-                ScriptIdHash = new Hash128(reader);
-            }
+                // todo: also support ScriptedImporter?
+                if ((version < 17 && TypeId < 0) ||
+                    (version >= 17 && TypeId == (int)AssetClassID.MonoBehaviour) ||
+                    (isRefType && ScriptTypeIndex != 0xffff))
+                {
+                    ScriptIdHash = new Hash128(reader);
+                }
 
-            TypeHash = new Hash128(reader);
+                TypeHash = new Hash128(reader);
+            }
+            else
+            {
+                // hashes were added in version 13
+                if (TypeId < 0)
+                {
+                    ScriptIdHash = Hash128.NewBlankHash();
+                }
+
+                TypeHash = Hash128.NewBlankHash();
+            }
             IsRefType = isRefType;
 
             if (hasTypeTree)
@@ -138,7 +151,10 @@ namespace AssetsTools.NET
                 if (shouldReadNodes)
                 {
                     TypeBlob = new TypeTreeBlob();
-                    TypeBlob.Read(reader, version);
+                    if (TypeTreeBlob.IsNestedFormat(version))
+                        TypeBlob.ReadNested(reader);
+                    else
+                        TypeBlob.Read(reader, version);
                 }
                 else
                 {
@@ -184,14 +200,17 @@ namespace AssetsTools.NET
             if (version >= 17)
                 writer.Write(ScriptTypeIndex);
 
-            if ((version < 17 && TypeId < 0) ||
-                (version >= 17 && TypeId == (int)AssetClassID.MonoBehaviour) ||
-                (IsRefType && ScriptTypeIndex != 0xffff))
+            if (version >= 13)
             {
-                writer.Write(ScriptIdHash.data);
-            }
+                if ((version < 17 && TypeId < 0) ||
+                    (version >= 17 && TypeId == (int)AssetClassID.MonoBehaviour) ||
+                    (IsRefType && ScriptTypeIndex != 0xffff))
+                {
+                    writer.Write(ScriptIdHash.data);
+                }
 
-            writer.Write(TypeHash.data);
+                writer.Write(TypeHash.data);
+            }
 
             if (hasTypeTree)
             {
@@ -214,7 +233,10 @@ namespace AssetsTools.NET
 
                 if (shouldWriteNodes)
                 {
-                    TypeBlob.Write(writer, version);
+                    if (TypeTreeBlob.IsNestedFormat(version))
+                        TypeBlob.WriteNested(writer);
+                    else
+                        TypeBlob.Write(writer, version);
 
                     if (version >= 23)
                     {
@@ -263,21 +285,31 @@ namespace AssetsTools.NET
 
             // todo: calculate GetSize correctly for new type tree stuff!
 
-            if ((version < 17 && TypeId < 0) ||
-                (version >= 17 && TypeId == (int)AssetClassID.MonoBehaviour) ||
-                (IsRefType && ScriptTypeIndex != 0xffff))
+            if (version >= 13)
             {
+                if ((version < 17 && TypeId < 0) ||
+                    (version >= 17 && TypeId == (int)AssetClassID.MonoBehaviour) ||
+                    (IsRefType && ScriptTypeIndex != 0xffff))
+                {
+                    size += 16;
+                }
+
                 size += 16;
             }
 
-            size += 16;
-
             if (hasTypeTree)
             {
-                size += 4;
-                size += 4;
-                size += TypeTreeNode.GetSize(version) * Nodes.Count;
-                size += StringBufferBytes.Length;
+                if (TypeTreeBlob.IsNestedFormat(version))
+                {
+                    size += TypeBlob.GetNestedSize();
+                }
+                else
+                {
+                    size += 4;
+                    size += 4;
+                    size += TypeTreeNode.GetSize(version) * Nodes.Count;
+                    size += StringBufferBytes.Length;
+                }
                 if (version >= 21)
                 {
                     if (!IsRefType)

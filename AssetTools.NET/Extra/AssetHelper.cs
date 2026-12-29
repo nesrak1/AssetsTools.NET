@@ -59,6 +59,26 @@ namespace AssetsTools.NET.Extra
             return info;
         }
 
+        // size of one m_Component entry in a GameObject. before version 14,
+        // PPtr path IDs are 32-bit. in versions 14 to 16, entries are
+        // pair<int, PPtr<Component>>. in version 17 and later, entries are
+        // just PPtr<Component>.
+        private static int GetGameObjectComponentSize(uint version)
+        {
+            if (version < 14)
+                return 0x0c;
+            else if (version <= 16)
+                return 0x10;
+            else
+                return 0x0c;
+        }
+
+        // offset of m_Name in a MonoBehaviour (after m_GameObject, m_Enabled, and m_Script)
+        private static int GetMonoBehaviourNameOffset(uint version)
+        {
+            return version < 14 ? 0x14 : 0x1c;
+        }
+
         public static string GetAssetNameFast(AssetsFile file, ClassDatabaseFile cldb, AssetFileInfo info)
         {
             ClassDatabaseType type = cldb.FindAssetClassByID(info.TypeId);
@@ -82,7 +102,7 @@ namespace AssetsTools.NET.Extra
                 {
                     reader.Position = info.GetAbsoluteByteOffset(file);
                     int size = reader.ReadInt32();
-                    int componentSize = file.Header.Version > 0x10 ? 0x0c : 0x10;
+                    int componentSize = GetGameObjectComponentSize(file.Header.Version);
                     reader.Position += size * componentSize;
                     reader.Position += 0x04;
                     return reader.ReadCountStringInt32();
@@ -90,7 +110,7 @@ namespace AssetsTools.NET.Extra
                 else if (ttTypeName == "MonoBehaviour")
                 {
                     reader.Position = info.GetAbsoluteByteOffset(file);
-                    reader.Position += 0x1c;
+                    reader.Position += GetMonoBehaviourNameOffset(file.Header.Version);
                     string name = reader.ReadCountStringInt32();
                     if (name != "")
                     {
@@ -111,7 +131,7 @@ namespace AssetsTools.NET.Extra
             {
                 reader.Position = info.GetAbsoluteByteOffset(file);
                 int size = reader.ReadInt32();
-                int componentSize = file.Header.Version > 0x10 ? 0x0c : 0x10;
+                int componentSize = GetGameObjectComponentSize(file.Header.Version);
                 reader.Position += size * componentSize;
                 reader.Position += 0x04;
                 return reader.ReadCountStringInt32();
@@ -119,7 +139,7 @@ namespace AssetsTools.NET.Extra
             else if (typeName == "MonoBehaviour")
             {
                 reader.Position = info.GetAbsoluteByteOffset(file);
-                reader.Position += 0x1c;
+                reader.Position += GetMonoBehaviourNameOffset(file.Header.Version);
                 string name = reader.ReadCountStringInt32();
                 if (name != "")
                 {

@@ -44,6 +44,11 @@ namespace AssetsTools.NET
         /// Marks if the type in the type tree has been stripped (?)
         /// </summary>
         public byte Stripped { get; set; }
+        /// <summary>
+        /// Marks if the asset was destroyed. Only used in versions 10 and below, where it is stored
+        /// in place of the script type index.
+        /// </summary>
+        public ushort IsDestroyed { get; set; }
 
         /// <summary>
         /// The type ID of the asset. This field works in both versions. This field is only for
@@ -68,14 +73,29 @@ namespace AssetsTools.NET
 
         public void Read(AssetsFileReader reader, uint version)
         {
-            reader.Align();
+            Read(reader, version, false);
+        }
+
+        /// <summary>
+        /// Read the <see cref="AssetFileInfo"/> with the provided reader and format version.
+        /// </summary>
+        /// <param name="reader">The reader to use.</param>
+        /// <param name="version">The version of the file.</param>
+        /// <param name="bigIdEnabled">Are path IDs 64-bit? Only used in versions 7 to 13.</param>
+        public void Read(AssetsFileReader reader, uint version, bool bigIdEnabled)
+        {
             if (version >= 14)
+            {
+                reader.Align();
+                PathId = reader.ReadInt64();
+            }
+            else if (bigIdEnabled)
             {
                 PathId = reader.ReadInt64();
             }
             else
             {
-                PathId = reader.ReadUInt32();
+                PathId = reader.ReadInt32();
             }
             if (version >= 22)
             {
@@ -91,7 +111,12 @@ namespace AssetsTools.NET
             {
                 OldTypeId = reader.ReadUInt16();
             }
-            if (version <= 16)
+            if (version <= 10)
+            {
+                IsDestroyed = reader.ReadUInt16();
+                ScriptTypeIndex = 0xffff;
+            }
+            else if (version <= 16)
             {
                 ScriptTypeIndex = reader.ReadUInt16();
             }
@@ -104,14 +129,29 @@ namespace AssetsTools.NET
 
         public void Write(AssetsFileWriter writer, uint version)
         {
-            writer.Align();
+            Write(writer, version, false);
+        }
+
+        /// <summary>
+        /// Write the <see cref="AssetFileInfo"/> with the provided writer and format version.
+        /// </summary>
+        /// <param name="writer">The writer to use.</param>
+        /// <param name="version">The version of the file.</param>
+        /// <param name="bigIdEnabled">Are path IDs 64-bit? Only used in versions 7 to 13.</param>
+        public void Write(AssetsFileWriter writer, uint version, bool bigIdEnabled)
+        {
             if (version >= 14)
+            {
+                writer.Align();
+                writer.Write(PathId);
+            }
+            else if (bigIdEnabled)
             {
                 writer.Write(PathId);
             }
             else
             {
-                writer.Write((uint)PathId);
+                writer.Write((int)PathId);
             }
             if (version >= 22)
             {
@@ -127,7 +167,11 @@ namespace AssetsTools.NET
             {
                 writer.Write(OldTypeId);
             }
-            if (version <= 16)
+            if (version <= 10)
+            {
+                writer.Write(IsDestroyed);
+            }
+            else if (version <= 16)
             {
                 writer.Write(ScriptTypeIndex);
             }
@@ -380,8 +424,18 @@ namespace AssetsTools.NET
         /// <param name="version">The version of the file.</param>
         public static long GetSize(uint version)
         {
+            return GetSize(version, false);
+        }
+
+        /// <summary>
+        /// Get the maximum size of this asset file info for a version.
+        /// </summary>
+        /// <param name="version">The version of the file.</param>
+        /// <param name="bigIdEnabled">Are path IDs 64-bit? Only used in versions 7 to 13.</param>
+        public static long GetSize(uint version, bool bigIdEnabled)
+        {
             long size = 0;
-            if (version >= 14)
+            if (version >= 14 || bigIdEnabled)
                 size += 8;
             else
                 size += 4;

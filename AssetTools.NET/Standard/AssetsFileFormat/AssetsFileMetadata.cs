@@ -1,4 +1,5 @@
 ﻿using AssetsTools.NET.Extra;
+using System;
 using System.Collections.Generic;
 
 namespace AssetsTools.NET
@@ -17,6 +18,11 @@ namespace AssetsTools.NET
         /// Marks whether the type info contains type tree data.
         /// </summary>
         public bool TypeTreeEnabled { get; set; }
+        /// <summary>
+        /// Marks whether path IDs are 64-bit in versions 7 to 13. Versions 14 and later always
+        /// use 64-bit path IDs.
+        /// </summary>
+        public bool BigIdEnabled { get; set; }
         /// <summary>
         /// List of type tree types.
         /// </summary>
@@ -65,11 +71,25 @@ namespace AssetsTools.NET
         {
             _quickLookup = null;
 
+            if (version < 9)
+            {
+                throw new NotSupportedException($"Assets file format version {version} is not supported.");
+            }
+
             UnityVersion = reader.ReadNullTerminated();
             TargetPlatform = reader.ReadUInt32();
+
+            // before version 13, every type has a type tree. files without
+            // type trees (like those in player builds) have no types at all.
+            bool hasTypeTree;
             if (version >= 13)
             {
                 TypeTreeEnabled = reader.ReadBoolean();
+                hasTypeTree = TypeTreeEnabled;
+            }
+            else
+            {
+                hasTypeTree = true;
             }
 
             int fieldCount = reader.ReadInt32();
@@ -77,17 +97,34 @@ namespace AssetsTools.NET
             for (int i = 0; i < fieldCount; i++)
             {
                 TypeTreeType typeTreeType = new TypeTreeType();
-                typeTreeType.Read(reader, version, TypeTreeEnabled, false);
+                typeTreeType.Read(reader, version, hasTypeTree, false);
                 TypeTreeTypes.Add(typeTreeType);
             }
 
+            if (version < 13)
+            {
+                TypeTreeEnabled = fieldCount > 0;
+            }
+
+            if (version >= 7 && version < 14)
+            {
+                BigIdEnabled = reader.ReadInt32() != 0;
+            }
+            else
+            {
+                BigIdEnabled = false;
+            }
+
             int assetCount = reader.ReadInt32();
-            reader.Align();
+            if (version >= 14)
+            {
+                reader.Align();
+            }
             AssetInfos = new List<AssetFileInfo>(assetCount);
             for (int i = 0; i < assetCount; i++)
             {
                 AssetFileInfo fileInfo = new AssetFileInfo();
-                fileInfo.Read(reader, version);
+                fileInfo.Read(reader, version, BigIdEnabled);
 
                 // todo, check correct version
                 fileInfo.TypeId = fileInfo.GetTypeId(this, version);
@@ -95,16 +132,31 @@ namespace AssetsTools.NET
                 AssetInfos.Add(fileInfo);
             }
 
-            int scriptTypeCount = reader.ReadInt32();
-            ScriptTypes = new List<AssetPPtr>(scriptTypeCount);
-            for (int i = 0; i < scriptTypeCount; i++)
+            if (version >= 11)
             {
-                int fileId = reader.ReadInt32();
-                reader.Align(); // only align after fileId
-                long pathId = reader.ReadInt64();
-                // no alignment needed here since pathId is a multiple of 4
-                AssetPPtr pptr = new AssetPPtr(fileId, pathId);
-                ScriptTypes.Add(pptr);
+                int scriptTypeCount = reader.ReadInt32();
+                ScriptTypes = new List<AssetPPtr>(scriptTypeCount);
+                for (int i = 0; i < scriptTypeCount; i++)
+                {
+                    int fileId = reader.ReadInt32();
+                    long pathId;
+                    if (version >= 14)
+                    {
+                        reader.Align(); // only align after fileId
+                        pathId = reader.ReadInt64();
+                        // no alignment needed here since pathId is a multiple of 4
+                    }
+                    else
+                    {
+                        pathId = reader.ReadInt32();
+                    }
+                    AssetPPtr pptr = new AssetPPtr(fileId, pathId);
+                    ScriptTypes.Add(pptr);
+                }
+            }
+            else
+            {
+                ScriptTypes = new List<AssetPPtr>(0);
             }
 
             int externalCount = reader.ReadInt32();
@@ -141,6 +193,11 @@ namespace AssetsTools.NET
         /// <param name="version">The version of the file.</param>
         public void Write(AssetsFileWriter writer, uint version)
         {
+            if (version < 9)
+            {
+                throw new NotSupportedException($"Assets file format version {version} is not supported.");
+            }
+
             writer.WriteNullTerminated(UnityVersion);
             writer.Write(TargetPlatform);
             if (version >= 13)
@@ -148,25 +205,45 @@ namespace AssetsTools.NET
                 writer.Write(TypeTreeEnabled);
             }
 
+            // before version 13, every type has a type tree
+            bool hasTypeTree = version < 13 || TypeTreeEnabled;
             writer.Write(TypeTreeTypes.Count);
             for (int i = 0; i < TypeTreeTypes.Count; i++)
             {
-                TypeTreeTypes[i].Write(writer, version, TypeTreeEnabled);
+                TypeTreeTypes[i].Write(writer, version, hasTypeTree);
+            }
+
+            if (version >= 7 && version < 14)
+            {
+                writer.Write(BigIdEnabled ? 1 : 0);
             }
 
             writer.Write(AssetInfos.Count);
-            writer.Align();
+            if (version >= 14)
+            {
+                writer.Align();
+            }
             for (int i = 0; i < AssetInfos.Count; i++)
             {
-                AssetInfos[i].Write(writer, version);
+                AssetInfos[i].Write(writer, version, BigIdEnabled);
             }
 
-            writer.Write(ScriptTypes.Count);
-            for (int i = 0; i < ScriptTypes.Count; i++)
+            if (version >= 11)
             {
-                writer.Write(ScriptTypes[i].FileId);
-                writer.Align(); // only align after fileId
-                writer.Write(ScriptTypes[i].PathId);
+                writer.Write(ScriptTypes.Count);
+                for (int i = 0; i < ScriptTypes.Count; i++)
+                {
+                    writer.Write(ScriptTypes[i].FileId);
+                    if (version >= 14)
+                    {
+                        writer.Align(); // only align after fileId
+                        writer.Write(ScriptTypes[i].PathId);
+                    }
+                    else
+                    {
+                        writer.Write((int)ScriptTypes[i].PathId);
+                    }
+                }
             }
 
             writer.Write(Externals.Count);
@@ -488,18 +565,30 @@ namespace AssetsTools.NET
             if (version >= 13)
                 size += 1;
 
+            bool hasTypeTree = version < 13 || TypeTreeEnabled;
             size += 4;
             for (int i = 0; i < TypeTreeTypes.Count; i++)
-                size += TypeTreeTypes[i].GetSize(version, TypeTreeEnabled);
+                size += TypeTreeTypes[i].GetSize(version, hasTypeTree);
+
+            if (version >= 7 && version < 14)
+                size += 4;
 
             size += 4;
-            size = (size + 3) & ~3;
-            size += AssetFileInfo.GetSize(version) * AssetInfos.Count;
+            if (version >= 14)
+                size = (size + 3) & ~3;
+            size += AssetFileInfo.GetSize(version, BigIdEnabled) * AssetInfos.Count;
 
-            // if we get unity 4- support, this needs to be changed
-            size += 4;
-            size = (size + 3) & ~3;
-            size += 12 * ScriptTypes.Count;
+            if (version >= 14)
+            {
+                size += 4;
+                size = (size + 3) & ~3;
+                size += 12 * ScriptTypes.Count;
+            }
+            else if (version >= 11)
+            {
+                size += 4;
+                size += 8 * ScriptTypes.Count;
+            }
 
             size += 4;
             for (int i = 0; i < Externals.Count; i++)

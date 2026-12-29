@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace AssetsTools.NET
 {
@@ -84,6 +85,114 @@ namespace AssetsTools.NET
             }
 
             writer.Write(StringBufferBytes);
+        }
+
+        /// <summary>
+        /// Does a file of this format version store type trees in the nested format (each node
+        /// followed by its children) instead of the blob format (node list and string table)?
+        /// Versions 9 and 11 use the nested format, while versions 10, 12, and later use the blob format.
+        /// </summary>
+        /// <param name="version">The version of the file.</param>
+        public static bool IsNestedFormat(uint version)
+        {
+            return version < 10 || version == 11;
+        }
+
+        /// <summary>
+        /// Read a type tree stored in the nested format used by versions 9 and 11.
+        /// The nodes are converted to the flat <see cref="Nodes"/> list with a new string table.
+        /// </summary>
+        /// <param name="reader">The reader to use.</param>
+        public void ReadNested(AssetsFileReader reader)
+        {
+            Nodes = new List<TypeTreeNode>();
+            List<byte> stringBuffer = new List<byte>();
+            Dictionary<string, uint> stringOffsets = new Dictionary<string, uint>();
+            ReadNestedNode(reader, 0, stringBuffer, stringOffsets);
+            StringBufferBytes = stringBuffer.ToArray();
+        }
+
+        private void ReadNestedNode(AssetsFileReader reader, byte level, List<byte> stringBuffer, Dictionary<string, uint> stringOffsets)
+        {
+            TypeTreeNode node = new TypeTreeNode();
+            node.Level = level;
+            node.TypeStrOffset = AddNestedString(reader.ReadNullTerminated(), stringBuffer, stringOffsets);
+            node.NameStrOffset = AddNestedString(reader.ReadNullTerminated(), stringBuffer, stringOffsets);
+            node.ByteSize = reader.ReadInt32();
+            node.Index = reader.ReadUInt32();
+            node.TypeFlags = (TypeTreeNodeFlags)reader.ReadInt32();
+            node.Version = (ushort)reader.ReadInt32();
+            node.MetaFlags = reader.ReadUInt32();
+            Nodes.Add(node);
+
+            int childCount = reader.ReadInt32();
+            for (int i = 0; i < childCount; i++)
+            {
+                ReadNestedNode(reader, (byte)(level + 1), stringBuffer, stringOffsets);
+            }
+        }
+
+        private static uint AddNestedString(string str, List<byte> stringBuffer, Dictionary<string, uint> stringOffsets)
+        {
+            if (!stringOffsets.TryGetValue(str, out uint offset))
+            {
+                offset = (uint)stringBuffer.Count;
+                stringBuffer.AddRange(Encoding.UTF8.GetBytes(str));
+                stringBuffer.Add(0);
+                stringOffsets[str] = offset;
+            }
+            return offset;
+        }
+
+        /// <summary>
+        /// Write the type tree in the nested format used by versions 9 and 11.
+        /// </summary>
+        /// <param name="writer">The writer to use.</param>
+        public void WriteNested(AssetsFileWriter writer)
+        {
+            for (int i = 0; i < Nodes.Count; i++)
+            {
+                TypeTreeNode node = Nodes[i];
+                writer.WriteNullTerminated(node.GetTypeString(StringBufferBytes));
+                writer.WriteNullTerminated(node.GetNameString(StringBufferBytes));
+                writer.Write(node.ByteSize);
+                writer.Write(node.Index);
+                writer.Write((int)node.TypeFlags);
+                writer.Write((int)node.Version);
+                writer.Write(node.MetaFlags);
+                writer.Write(GetNestedChildCount(i));
+            }
+        }
+
+        /// <summary>
+        /// Get the size of this type tree in the nested format used by versions 9 and 11.
+        /// </summary>
+        public long GetNestedSize()
+        {
+            long size = 0;
+            for (int i = 0; i < Nodes.Count; i++)
+            {
+                TypeTreeNode node = Nodes[i];
+                size += Encoding.UTF8.GetByteCount(node.GetTypeString(StringBufferBytes)) + 1;
+                size += Encoding.UTF8.GetByteCount(node.GetNameString(StringBufferBytes)) + 1;
+                size += 24;
+            }
+            return size;
+        }
+
+        private int GetNestedChildCount(int index)
+        {
+            int level = Nodes[index].Level;
+            int childCount = 0;
+            for (int i = index + 1; i < Nodes.Count; i++)
+            {
+                int childLevel = Nodes[i].Level;
+                if (childLevel <= level)
+                    break;
+                if (childLevel == level + 1)
+                    childCount++;
+            }
+            return childCount;
         }
     }
 }

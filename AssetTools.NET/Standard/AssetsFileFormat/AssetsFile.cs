@@ -99,6 +99,7 @@ namespace AssetsTools.NET
                     OldTypeId = assetInfo.OldTypeId,
                     ScriptTypeIndex = assetInfo.ScriptTypeIndex,
                     Stripped = assetInfo.Stripped,
+                    IsDestroyed = assetInfo.IsDestroyed,
                     // skip TypeId, not read
                     Replacer = assetInfo.Replacer,
                 });
@@ -112,6 +113,7 @@ namespace AssetsTools.NET
                 UnityVersion = Metadata.UnityVersion,
                 TargetPlatform = Metadata.TargetPlatform,
                 TypeTreeEnabled = Metadata.TypeTreeEnabled,
+                BigIdEnabled = Metadata.BigIdEnabled,
                 TypeTreeTypes = Metadata.TypeTreeTypes,
                 AssetInfos = newAssetInfos,
                 ScriptTypes = Metadata.ScriptTypes,
