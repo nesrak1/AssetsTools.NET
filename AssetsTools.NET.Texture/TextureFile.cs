@@ -577,7 +577,11 @@ namespace AssetsTools.NET.Texture
         public bool DecodeTextureImage(byte[] textureData, string outputPath, ImageExportType exportType, int quality = 90)
         {
             using FileStream fs = File.OpenWrite(outputPath);
-            return DecodeTextureImage(textureData, fs, exportType, quality);
+            if (!DecodeTextureImage(textureData, fs, exportType, quality))
+                return false;
+
+            fs.SetLength(fs.Position);
+            return true;
         }
 
         #endregion
@@ -1013,7 +1017,11 @@ namespace AssetsTools.NET.Texture
             int quality = 90, ISwizzler swizzler = null)
         {
             using FileStream fs = File.OpenWrite(outputPath);
-            return DecodeManagedImage(data, format, width, height, fs, exportType, quality, swizzler);
+            if (!DecodeManagedImage(data, format, width, height, fs, exportType, quality, swizzler))
+                return false;
+
+            fs.SetLength(fs.Position);
+            return true;
         }
 
         /// <summary>
