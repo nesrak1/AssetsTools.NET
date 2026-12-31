@@ -361,7 +361,11 @@ namespace AssetsTools.NET
 
                                 using (Lz4DecoderStream decoder = new Lz4DecoderStream(tempMs))
                                 {
-                                    decoder.CopyToCompat(writer.BaseStream, info.DecompressedSize);
+                                    byte[] blockData = new byte[info.DecompressedSize];
+                                    if (decoder.Read(blockData, 0, blockData.Length) != blockData.Length)
+                                        throw new InvalidDataException($"Bundle block {i} is cut short or corrupt.");
+
+                                    writer.BaseStream.Write(blockData, 0, blockData.Length);
                                 }
                             }
                             break;
@@ -661,8 +665,10 @@ namespace AssetsTools.NET
                         using (MemoryStream mstream = new MemoryStream(Reader.ReadBytes(compressedSize)))
                         {
                             var decoder = new Lz4DecoderStream(mstream);
-                            decoder.Read(uncompressedBytes, 0, (int)Header.FileStreamHeader.DecompressedSize);
+                            int decodedSize = decoder.Read(uncompressedBytes, 0, uncompressedBytes.Length);
                             decoder.Dispose();
+                            if (decodedSize != uncompressedBytes.Length)
+                                throw new InvalidDataException("Bundle block and directory info is cut short or corrupt.");
                         }
                         blocksInfoStream = new MemoryStream(uncompressedBytes);
                         break;

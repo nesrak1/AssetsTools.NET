@@ -207,6 +207,10 @@ namespace AssetsTools.NET.Extra.Decompressors.LZ4
                     goto finish;
             }
 
+            //the format has no offset of zero, but data that was never written is full of them
+            if (matDst == 0)
+                throw new InvalidDataException("LZ4 data has a match with an offset of zero.");
+
             if (matLen == 15 + 4)
             {
                 phase = DecodePhase.ReadExMatchLength;

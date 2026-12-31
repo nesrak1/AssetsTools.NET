@@ -156,9 +156,10 @@ namespace AssetsTools.NET
                         byte[] blockData = new byte[blockInfos[blockIndex].DecompressedSize];
                         using (Lz4DecoderStream decoder = new Lz4DecoderStream(compressedStream))
                         {
-                            decoder.Read(blockData, 0, blockData.Length);
+                            // a block that is cut short or corrupt can give less than its size
+                            int decodedSize = decoder.Read(blockData, 0, blockData.Length);
+                            blockStream = new MemoryStream(blockData, 0, decodedSize);
                         }
-                        blockStream = new MemoryStream(blockData);
                     }
                     else
                     {
@@ -178,7 +179,8 @@ namespace AssetsTools.NET
 
                 if (thisReadCount == 0)
                 {
-                    break;
+                    // not the end of the stream: the block has less data than its size
+                    throw new InvalidDataException($"Bundle block {blockIndex} is cut short or corrupt.");
                 }
 
                 readCount += thisReadCount;
