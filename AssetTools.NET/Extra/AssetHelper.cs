@@ -143,5 +143,25 @@ namespace AssetsTools.NET.Extra
             long pathId = BitConverter.ToInt64(pathIdBytes, 0);
             return pathId;
         }
+
+        public static void GetLockObjAndReader(
+            AssetsFileInstance fileInst, AssetFileInfo info,
+            out object lockObj, out AssetsFileReader reader)
+        {
+            if (info.IsReplacerPreviewable)
+            {
+                var stream = info.Replacer.GetPreviewStream();
+                lockObj = stream;
+                reader = new AssetsFileReader(stream);
+            }
+            else
+            {
+                lockObj = fileInst.LockReader;
+                var baseStream = fileInst.file.Reader.BaseStream;
+                var absoluteBytePos = info.GetAbsoluteByteOffset(fileInst.file);
+                var segStream = new SegmentStream(baseStream, absoluteBytePos, info.ByteSize);
+                reader = new AssetsFileReader(segStream);
+            }
+        }
     }
 }
