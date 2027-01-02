@@ -121,7 +121,7 @@ namespace AssetsTools.NET.Extra
 
             foreach (AssetsFileInstance assetsInst in bunInst.loadedAssetsFiles)
             {
-                UnloadAssetsFile(assetsInst);
+                UnloadAssetsFile(assetsInst, false);
             }
 
             bunInst.loadedAssetsFiles.Clear();
@@ -168,7 +168,7 @@ namespace AssetsTools.NET.Extra
 
                     foreach (AssetsFileInstance assetsInst in bunInst.loadedAssetsFiles)
                     {
-                        UnloadAssetsFile(assetsInst);
+                        UnloadAssetsFile(assetsInst, false);
                     }
 
                     bunInst.loadedAssetsFiles.Clear();

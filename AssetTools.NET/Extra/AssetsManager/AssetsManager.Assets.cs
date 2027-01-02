@@ -143,7 +143,7 @@ namespace AssetsTools.NET.Extra
         /// </summary>
         /// <param name="path">The path of the <see cref="AssetsFileInstance"/> to unload.</param>
         /// <returns>True if the file was found and closed, and false if it wasn't found.</returns>
-        public bool UnloadAssetsFile(string path)
+        public bool UnloadAssetsFile(string path, bool removeFromParent = false)
         {
             string lookupKey = GetFileLookupKey(path);
             if (FileLookup.TryGetValue(lookupKey, out AssetsFileInstance fileInst))
@@ -151,6 +151,18 @@ namespace AssetsTools.NET.Extra
                 monoTypeTreeTemplateFieldCache.TryRemove(fileInst, out _);
                 monoCldbTemplateFieldCache.TryRemove(fileInst, out _);
                 refTypeManagerCache.TryRemove(fileInst, out _);
+
+                if (removeFromParent)
+                {
+                    BundleFileInstance parentBundle = fileInst.parentBundle;
+                    if (parentBundle != null)
+                    {
+                        if (parentBundle.loadedAssetsFiles.Contains(fileInst))
+                        {
+                            parentBundle.loadedAssetsFiles.Remove(fileInst);
+                        }
+                    }
+                }
 
                 lock (FileLookup)
                 {
@@ -171,7 +183,7 @@ namespace AssetsTools.NET.Extra
         /// </summary>
         /// <param name="fileInst">The <see cref="AssetsFileInstance"/> to unload.</param>
         /// <returns>True if the file was found and closed, and false if it wasn't found.</returns>
-        public bool UnloadAssetsFile(AssetsFileInstance fileInst)
+        public bool UnloadAssetsFile(AssetsFileInstance fileInst, bool removeFromParent = false)
         {
             fileInst.file.Close();
 
@@ -180,6 +192,18 @@ namespace AssetsTools.NET.Extra
                 monoTypeTreeTemplateFieldCache.TryRemove(fileInst, out _);
                 monoCldbTemplateFieldCache.TryRemove(fileInst, out _);
                 refTypeManagerCache.TryRemove(fileInst, out _);
+
+                if (removeFromParent)
+                {
+                    BundleFileInstance parentBundle = fileInst.parentBundle;
+                    if (parentBundle != null)
+                    {
+                        if (parentBundle.loadedAssetsFiles.Contains(fileInst))
+                        {
+                            parentBundle.loadedAssetsFiles.Remove(fileInst);
+                        }
+                    }
+                }
 
                 string lookupKey = GetFileLookupKey(fileInst.path);
                 lock (FileLookup)
